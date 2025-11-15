@@ -69,7 +69,7 @@ local function get_single_line_changes(filepath, line_number, days)
 end
 
 -- Get changes for a range of lines
--- Returns the line with maximum changes and its change details
+-- Returns stats for all lines in the range
 function M.get_line_changes(filepath, line_start, line_end, days)
   -- Check if file is in a git repository
   local check_cmd = string.format("git ls-files --error-unmatch %s 2>&1", filepath)
@@ -85,15 +85,15 @@ function M.get_line_changes(filepath, line_start, line_end, days)
       return nil, err
     end
     return {
+      single_line = true,
       line_number = line_start,
       change_count = #changes,
       changes = changes,
     }, nil
   end
 
-  -- For multiple lines, find the line with maximum changes
-  local max_changes = nil
-  local max_line = line_start
+  -- For multiple lines, get stats for each line
+  local line_stats = {}
 
   for line = line_start, line_end do
     local changes, err = get_single_line_changes(filepath, line, days)
@@ -101,17 +101,18 @@ function M.get_line_changes(filepath, line_start, line_end, days)
       return nil, err
     end
 
-    if not max_changes or #changes > #max_changes then
-      max_changes = changes
-      max_line = line
-    end
+    table.insert(line_stats, {
+      line_number = line,
+      change_count = #changes,
+      changes = changes,
+    })
   end
 
   return {
-    line_number = max_line,
-    change_count = max_changes and #max_changes or 0,
-    changes = max_changes or {},
-    total_lines = line_end - line_start + 1,
+    single_line = false,
+    line_start = line_start,
+    line_end = line_end,
+    line_stats = line_stats,
   }, nil
 end
 

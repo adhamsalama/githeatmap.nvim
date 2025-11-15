@@ -103,69 +103,102 @@ local function extract_author_name(author_str)
   return name or author_str
 end
 
+-- Shorten commit hash to first 7 characters
+local function shorten_hash(hash)
+  if hash and #hash >= 7 then
+    return hash:sub(1, 7)
+  end
+  return hash
+end
+
 -- Display change statistics in a floating window (markdown format)
 function M.show_changes(result, days)
-  if result.change_count == 0 then
-    local lines = { "# GitHeatmap", "" }
-    if result.total_lines then
-      table.insert(
-        lines,
-        string.format(
-          "No changes found in the last **%d days** for lines %d-%d",
-          days,
-          result.line_number,
-          result.line_number + result.total_lines - 1
-        )
-      )
-    else
+  local lines = { "# GitHeatmap", "" }
+
+  -- Handle single line
+  if result.single_line then
+    if result.change_count == 0 then
       table.insert(
         lines,
         string.format("No changes found in the last **%d days** for line %d", days, result.line_number)
       )
+      table.insert(lines, "")
+      table.insert(lines, "_Press q, Esc, or Enter to close_")
+      create_float(lines)
+      return
     end
-    table.insert(lines, "")
-    table.insert(lines, "_Press q, Esc, or Enter to close_")
 
-    create_float(lines)
-    return
-  end
-
-  -- Build markdown content
-  local lines = { "# GitHeatmap", "" }
-
-  -- Header
-  if result.total_lines and result.total_lines > 1 then
-    table.insert(
-      lines,
-      string.format(
-        "**Line %d**: %d changes in %d days _(max of %d lines)_",
-        result.line_number,
-        result.change_count,
-        days,
-        result.total_lines
-      )
-    )
-  else
     table.insert(
       lines,
       string.format("**Line %d**: %d changes in %d days", result.line_number, result.change_count, days)
     )
+    table.insert(lines, "")
+    table.insert(lines, "## Changes")
+    table.insert(lines, "")
+
+    -- List all changes as markdown list
+    for _, change in ipairs(result.changes) do
+      local date = format_date(change.date)
+      local author = extract_author_name(change.author)
+      local hash = shorten_hash(change.hash)
+
+      table.insert(lines, string.format("- `%s` **%s** by *%s*", hash, date, author))
+      table.insert(lines, string.format("  %s", change.message))
+    end
+
+    table.insert(lines, "")
+    table.insert(lines, "---")
+    table.insert(lines, "_Press q, Esc, or Enter to close_")
+    create_float(lines)
+    return
   end
 
-  table.insert(lines, "")
-  table.insert(lines, "## Changes")
+  -- Handle multiple lines - show stats for each line
+  local total_lines = result.line_end - result.line_start + 1
+  table.insert(lines, string.format("**Lines %d-%d** (%d lines, %d days)", result.line_start, result.line_end, total_lines, days))
   table.insert(lines, "")
 
-  -- List all changes as markdown list
-  for _, change in ipairs(result.changes) do
-    local date = format_date(change.date)
-    local author = extract_author_name(change.author)
-
-    table.insert(lines, string.format("- **%s** by *%s*", date, author))
-    table.insert(lines, string.format("  %s", change.message))
+  -- Check if any lines have changes
+  local has_changes = false
+  for _, line_stat in ipairs(result.line_stats) do
+    if line_stat.change_count > 0 then
+      has_changes = true
+      break
+    end
   end
 
-  table.insert(lines, "")
+  -- If no changes found at all, show simple message
+  if not has_changes then
+    table.insert(lines, "No changes found")
+    table.insert(lines, "")
+    table.insert(lines, "---")
+    table.insert(lines, "_Press q, Esc, or Enter to close_")
+    create_float(lines)
+    return
+  end
+
+  -- Show stats for each line
+  for _, line_stat in ipairs(result.line_stats) do
+    if line_stat.change_count > 0 then
+      table.insert(lines, string.format("## Line %d: %d changes", line_stat.line_number, line_stat.change_count))
+      table.insert(lines, "")
+
+      for _, change in ipairs(line_stat.changes) do
+        local date = format_date(change.date)
+        local author = extract_author_name(change.author)
+        local hash = shorten_hash(change.hash)
+
+        table.insert(lines, string.format("- `%s` **%s** by *%s*", hash, date, author))
+        table.insert(lines, string.format("  %s", change.message))
+      end
+
+      table.insert(lines, "")
+    else
+      table.insert(lines, string.format("## Line %d: No changes", line_stat.line_number))
+      table.insert(lines, "")
+    end
+  end
+
   table.insert(lines, "---")
   table.insert(lines, "_Press q, Esc, or Enter to close_")
 
