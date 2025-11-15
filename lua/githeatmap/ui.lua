@@ -113,7 +113,7 @@ end
 
 -- Display change statistics in a floating window (markdown format)
 function M.show_changes(result, days)
-  local lines = { "# GitHeatmap", "" }
+  local lines = { "# GitHeatmap - Block Frequency", "" }
 
   -- Handle single line
   if result.single_line then
@@ -153,22 +153,16 @@ function M.show_changes(result, days)
     return
   end
 
-  -- Handle multiple lines - show stats for each line
+  -- Handle multiple lines - show block summary
   local total_lines = result.line_end - result.line_start + 1
-  table.insert(lines, string.format("**Lines %d-%d** (%d lines, %d days)", result.line_start, result.line_end, total_lines, days))
+  table.insert(
+    lines,
+    string.format("**Lines %d-%d** (%d lines, %d days)", result.line_start, result.line_end, total_lines, days)
+  )
   table.insert(lines, "")
 
-  -- Check if any lines have changes
-  local has_changes = false
-  for _, line_stat in ipairs(result.line_stats) do
-    if line_stat.change_count > 0 then
-      has_changes = true
-      break
-    end
-  end
-
-  -- If no changes found at all, show simple message
-  if not has_changes then
+  -- Check if any changes exist
+  if result.total_changes == 0 then
     table.insert(lines, "No changes found")
     table.insert(lines, "")
     table.insert(lines, "---")
@@ -177,28 +171,30 @@ function M.show_changes(result, days)
     return
   end
 
-  -- Show stats for each line
-  for _, line_stat in ipairs(result.line_stats) do
-    if line_stat.change_count > 0 then
-      table.insert(lines, string.format("## Line %d: %d changes", line_stat.line_number, line_stat.change_count))
-      table.insert(lines, "")
+  -- Show block summary with count method explanation
+  local count_method_label = ""
+  if result.count_method == "unique_commits" then
+    count_method_label = "unique commits"
+  else
+    count_method_label = "sum of all line changes"
+  end
+  table.insert(lines, string.format("**Total Changes**: %d (%s)", result.total_changes, count_method_label))
 
-      for _, change in ipairs(line_stat.changes) do
-        local date = format_date(change.date)
-        local author = extract_author_name(change.author)
-        local hash = shorten_hash(change.hash)
-
-        table.insert(lines, string.format("- `%s` **%s** by *%s*", hash, date, author))
-        table.insert(lines, string.format("  %s", change.message))
-      end
-
-      table.insert(lines, "")
-    else
-      table.insert(lines, string.format("## Line %d: No changes", line_stat.line_number))
-      table.insert(lines, "")
-    end
+  if result.latest_date then
+    local latest = format_date(result.latest_date)
+    table.insert(lines, string.format("**Latest Change**: %s", latest))
   end
 
+  table.insert(lines, "")
+  table.insert(lines, "## Authors (sorted by changes)")
+  table.insert(lines, "")
+
+  -- List authors
+  for _, author_stat in ipairs(result.authors) do
+    table.insert(lines, string.format("- **%s**: %d changes", author_stat.name, author_stat.changes))
+  end
+
+  table.insert(lines, "")
   table.insert(lines, "---")
   table.insert(lines, "_Press q, Esc, or Enter to close_")
 

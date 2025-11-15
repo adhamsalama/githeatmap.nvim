@@ -94,6 +94,8 @@ function M.get_line_changes(filepath, line_start, line_end, days)
 
   -- For multiple lines, get stats for each line
   local line_stats = {}
+  local all_commits = {} -- Track unique commits (hash -> commit data)
+  local author_changes = {} -- Track changes per author
 
   for line = line_start, line_end do
     local changes, err = get_single_line_changes(filepath, line, days)
@@ -106,13 +108,67 @@ function M.get_line_changes(filepath, line_start, line_end, days)
       change_count = #changes,
       changes = changes,
     })
+
+    -- Collect unique commits and author stats
+    for _, change in ipairs(changes) do
+      -- Track unique commits by hash
+      if not all_commits[change.hash] then
+        all_commits[change.hash] = change
+      end
+
+      -- Extract author name (without email)
+      local author = change.author:match("^(.-)%s*<") or change.author
+      author_changes[author] = (author_changes[author] or 0) + 1
+    end
   end
+
+  -- Calculate block-level stats
+  local config = require("githeatmap.config").get()
+  local count_method = config.count_method or "sum"
+
+  local total_changes = 0
+  if count_method == "unique_commits" then
+    -- Count unique commits
+    for _ in pairs(all_commits) do
+      total_changes = total_changes + 1
+    end
+  else
+    -- Sum all line changes (default)
+    for _, line_stat in ipairs(line_stats) do
+      total_changes = total_changes + line_stat.change_count
+    end
+  end
+
+  -- Find latest change date
+  local latest_date = nil
+  for _, commit in pairs(all_commits) do
+    if not latest_date or commit.date > latest_date then
+      latest_date = commit.date
+    end
+  end
+
+  -- Convert author_changes to sorted array
+  local authors = {}
+  for author, count in pairs(author_changes) do
+    table.insert(authors, { name = author, changes = count })
+  end
+  table.sort(authors, function(a, b)
+    if a.changes ~= b.changes then
+      return a.changes > b.changes
+    end
+    return a.name < b.name
+  end)
 
   return {
     single_line = false,
     line_start = line_start,
     line_end = line_end,
     line_stats = line_stats,
+    -- Block-level summary
+    total_changes = total_changes,
+    latest_date = latest_date,
+    authors = authors,
+    count_method = count_method,
   }, nil
 end
 

@@ -6,6 +6,8 @@ M.defaults = {
   days = 7,
   -- Notification level (vim.log.levels)
   notify_level = vim.log.levels.INFO,
+  -- How to count changes for a block: "sum" (sum all line changes) or "unique_commits" (count each commit once)
+  count_method = "sum",
 }
 
 -- Current configuration

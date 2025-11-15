@@ -1,14 +1,15 @@
 # githeatmap.nvim
 
-A Neovim plugin that shows how many times a line of code was changed in git history within a configurable time window.
+A Neovim plugin that analyzes the change frequency of code blocks in git history, helping you identify hotspots and understand modification patterns.
 
 ## Features
 
-- Track git changes for specific lines of code
-- Configurable time window (default: 7 days)
-- Shows full details: dates, authors, and commit messages
-- Works with visual selection
-- For multiple lines, shows the line with maximum changes
+- Track change frequency for code blocks over a configurable time window
+- Block-level statistics: total changes, author contributions, latest modification
+- Author breakdown sorted by number of changes
+- Two counting methods: sum of all line changes or unique commits
+- Single-line detailed change history
+- Markdown-formatted floating window with syntax highlighting
 - LazyVim compatible
 
 ## Installation
@@ -59,18 +60,42 @@ V
 
 ### Behavior
 
-- **Single line**: Shows git change statistics for that specific line
-- **Multiple lines**: Analyzes all selected lines and shows statistics for the line with the most changes
+- **Single line**: Shows detailed change history for that specific line with commits, dates, and messages
+- **Multiple lines (block)**: Shows block-level summary with total changes, author breakdown, and latest change date
 
 ### Example Output
 
-```
-Line 42 changed 7 times in the last 7 days:
+**For a code block (multiple lines):**
+```markdown
+# GitHeatmap - Block Frequency
 
-  - Mon Jan 13 10:23:45 2025 | Alice <alice@example.com> | Fix authentication bug
-  - Sun Jan 12 15:30:12 2025 | Bob <bob@example.com> | Update error handling
-  - Sat Jan 11 09:15:33 2025 | Alice <alice@example.com> | Refactor login logic
-  ...
+**Lines 25-30** (6 lines, 30 days)
+
+**Total Changes**: 15 (total changes)
+**Latest Change**: Nov 12, 2025
+
+## Authors (sorted by changes)
+
+- **Alice**: 8 changes
+- **Bob**: 5 changes
+- **Carol**: 2 changes
+
+Press q, Esc, or Enter to close
+```
+
+**For a single line:**
+```markdown
+# GitHeatmap - Block Frequency
+
+**Line 42**: 7 changes in 7 days
+
+## Changes
+
+- `a1b2c3d` **Jan 13, 2025** by *Alice*
+  Fix authentication bug
+- `e4f5g6h` **Jan 12, 2025** by *Bob*
+  Update error handling
+...
 ```
 
 ## Configuration
@@ -82,8 +107,25 @@ require("githeatmap").setup({
 
   -- Notification level (vim.log.levels.INFO, WARN, ERROR, etc.)
   notify_level = vim.log.levels.INFO,
+
+  -- How to count changes for a block
+  -- "sum" (default): Sum all line changes in the block
+  -- "unique_commits": Count each commit once if it touches any line in the block
+  count_method = "sum",
 })
 ```
+
+### Count Methods
+
+When analyzing a code block (multiple lines), you can choose how changes are counted:
+
+- **`"sum"`** (default) - Counts every change to every line in the block
+  - Example: If commit A changed 3 lines in the block, it counts as 3 changes
+  - Best for understanding the total modification intensity
+
+- **`"unique_commits"`** - Counts each commit only once if it touched any line in the block
+  - Example: If commit A changed 3 lines in the block, it counts as 1 change
+  - Best for understanding how many times the block was touched
 
 ## Requirements
 
@@ -93,7 +135,10 @@ require("githeatmap").setup({
 
 ## How it Works
 
-The plugin uses `git log -L` to track changes to specific line ranges over time, filtering by the configured time window. For multiple lines, it analyzes each line separately and displays statistics for the line with the most changes.
+The plugin uses `git log -L` to track changes to specific line ranges over time, filtering by the configured time window.
+
+- **Single line**: Displays detailed commit history for that line
+- **Multiple lines (block)**: Analyzes all lines in the selection, aggregates commits, calculates author statistics, and presents a summary view showing change frequency and contributor breakdown
 
 ## License
 
